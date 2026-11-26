@@ -2,10 +2,17 @@
 
 **Ênfase em escalabilidade · coesão, acoplamento e conascência**
 
-Disciplina: Arquitetura de Software · Uni-FACEF, Departamento de Computação
-Base teórica: RICHARDS, Mark; FORD, Neal. *Fundamentos da Arquitetura de Software*.
+- **Instituição:** Uni-FACEF – Centro Universitário Municipal de Franca · Departamento de Computação
+- **Disciplina:** Arquitetura de Software · **Turma:** 6º semestre · **Docente:** Prof. Carlos Alberto Lucas
+- **Equipe (trio):**
+  - Fernando Moreti Bolela e Silva – RA 25644
+  - Kaique Campos de Oliveira – RA 25452
+  - Vinícius Panonko Ribeiro – RA 25796
+- **Repositório:** https://github.com/FernandoMoreti/TrabalhoCarlao
+- **Documento em PDF:** [docs/DOCUMENTO_ARQUITETURAL.pdf](DOCUMENTO_ARQUITETURAL.pdf)
+- **Base teórica:** RICHARDS, Mark; FORD, Neal. *Fundamentos da Arquitetura de Software: uma abordagem de engenharia*. Rio de Janeiro: Alta Books, 2024.
 
-> Este documento é o rascunho acadêmico que acompanha o protótipo. Cada decisão descrita aqui pode ser verificada no código; a seção 8 e o [README](../README.md#onde-encontrar-cada-conceito-no-código) indicam o arquivo exato.
+> Este documento acompanha o protótipo executável. Cada decisão descrita aqui pode ser verificada no código; a tabela [Onde encontrar cada conceito no código](../README.md#onde-encontrar-cada-conceito-no-código) indica o arquivo exato.
 
 ---
 
@@ -147,6 +154,7 @@ flowchart TB
     workers -- SQL --> db
     workers -- REST --> gw["Gateway de Pagamento"]
     workers -- API --> msg["Provedores de Mensagens"]
+    workers -- API --> mapas["Serviço de Mapas/Frete"]
 ```
 
 ![C4 Containers](diagramas/c4_containers.png)
@@ -158,18 +166,18 @@ flowchart LR
     http["Camada HTTP"]
     bus[("EventBus<br/>memória | RabbitMQ")]
     http -- validarToken --> aut[Autenticação]
-    http --> prod[Produtores] & cat[Catálogo] & ped[Pedidos] & rel[Relatórios]
+    http --> prod[Produtores] & cat[Catálogo] & ped[Pedidos] & pag[Pagamentos] & log[Logística] & notif[Notificações] & rel[Relatórios]
     ped == "CatalogoApi" ==> cat
     cat == "ProdutoresApi" ==> prod
     prod -. ProdutorCadastrado .-> bus
     ped -. "PedidoCriado · PedidoPago · PedidoCancelado" .-> bus
-    pag[Pagamentos] -. "PagamentoAprovado · PagamentoRecusado" .-> bus
-    log[Logística] -. EntregaAgendada .-> bus
+    pag -. "PagamentoAprovado · PagamentoRecusado" .-> bus
+    log -. EntregaAgendada .-> bus
     bus -. PedidoCriado .-> pag
     bus -. "Pagamento* · EntregaAgendada" .-> ped
     bus -. "PedidoPago · PedidoCancelado" .-> cat
     bus -. PedidoPago .-> log & rel
-    bus -. "5 eventos" .-> notif[Notificações]
+    bus -. "5 eventos" .-> notif
 ```
 
 ![C4 Componentes](diagramas/c4_componentes.png)
@@ -473,7 +481,7 @@ A escalabilidade foi tratada como a característica principal. A arquitetura per
 
 ## 11. Referências
 
-- RICHARDS, Mark; FORD, Neal. *Fundamentos da Arquitetura de Software: uma abordagem de engenharia*. Rio de Janeiro: Alta Books.
+- RICHARDS, Mark; FORD, Neal. *Fundamentos da Arquitetura de Software: uma abordagem de engenharia*. Rio de Janeiro: Alta Books, 2024.
 - PAGE-JONES, Meilir. *What Every Programmer Should Know About Object-Oriented Design*. New York: Dorset House, 1995.
 - FORD, Neal; PARSONS, Rebecca; KUA, Patrick. *Building Evolutionary Architectures*. Sebastopol: O'Reilly, 2017.
 - BROWN, Simon. *The C4 model for visualising software architecture*. Disponível em: https://c4model.com.
