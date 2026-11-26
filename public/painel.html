@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Marketplace</title>
+<style>
+  :root {
+    --fundo: #0e1217; --painel: #151b23; --painel-2: #1b232d; --borda: #283342;
+    --texto: #e6edf3; --fraco: #8b98a5; --destaque: #f2c94c;
+    --ok: #3fb950; --aviso: #d29922; --erro: #f85149; --info: #58a6ff;
+    --broker: #f2c94c; --porta: #ffa657;
+    --m-autenticacao: #9aa4b2; --m-produtores: #7ccf5b; --m-catalogo: #f2c94c; --m-pedidos: #56ccf2;
+    --m-pagamentos: #f78fd8; --m-logistica: #6ea8fe; --m-notificacoes: #c8b6ff; --m-relatorios: #8fd9a8;
+    --m-http: #e6edf3; --m-sistema: #8b98a5; --m-cliente: #e6edf3;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --fundo: #f4f6f8; --painel: #ffffff; --painel-2: #f6f8fa; --borda: #d0d7de;
+      --texto: #1f2328; --fraco: #59636e; --destaque: #9a6700;
+      --ok: #1a7f37; --aviso: #9a6700; --erro: #cf222e; --info: #0969da; --broker: #bf8700; --porta: #bc4c00;
+      --m-http: #1f2328; --m-cliente: #1f2328;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--borda); background: var(--painel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header h1 small { display: block; font-weight: 400; color: var(--fraco); font-size: 12.5px; }
+  .conexao { display: inline-flex; align-items: center; gap: 6px; color: var(--fraco); font-size: 12.5px; }
+  .conexao i { width: 9px; height: 9px; border-radius: 50%; background: var(--erro); display: inline-block; }
+  .conexao.on i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+  .contadores { display: flex; gap: 14px; margin-left: auto; font-size: 12.5px; color: var(--fraco); }
+  .contadores b { color: var(--texto); font-size: 15px; margin-right: 3px; font-variant-numeric: tabular-nums; }
+  .controles { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select { font: inherit; color: var(--texto); background: var(--painel-2); border: 1px solid var(--borda); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+  button:hover { border-color: var(--info); }
+  button:disabled { opacity: .5; cursor: progress; }
+  label.alternar { display: inline-flex; gap: 6px; align-items: center; color: var(--fraco); font-size: 13px; cursor: pointer; }
+
+  .cenarios { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--borda); align-items: center; }
+  .cenarios span.rotulo { color: var(--fraco); font-size: 12.5px; margin-right: 4px; }
+  .cenarios button { background: var(--painel); }
+  .cenarios button.principal { border-color: color-mix(in srgb, var(--ok) 60%, var(--borda)); }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px 40px; }
+  @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); } }
+  .caixa { background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
+  .caixa > h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--fraco); padding: 10px 14px; border-bottom: 1px solid var(--borda); display: flex; align-items: center; gap: 8px; }
+  .caixa > h2 .extra { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .coluna { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  /* Topologia */
+  svg { display: block; width: 100%; height: auto; }
+  .no rect { fill: var(--painel-2); stroke: var(--cor); stroke-width: 1.6; transition: stroke-width .2s, filter .2s; }
+  .no text { fill: var(--texto); font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+  .no text.sub { font-size: 10.5px; font-weight: 400; fill: var(--fraco); }
+  .no.ativo rect { stroke-width: 4; filter: drop-shadow(0 0 10px var(--cor)); }
+  .aresta-evento { stroke: var(--broker); stroke-width: 1.2; stroke-dasharray: 5 6; opacity: .35; fill: none; }
+  .aresta-porta { stroke: var(--porta); stroke-width: 2.4; opacity: .75; fill: none; }
+  .rotulo-aresta { fill: var(--porta); font-size: 11px; font-weight: 600; }
+  .viajante circle { stroke: var(--fundo); stroke-width: 2; }
+  .viajante text { font-size: 12px; font-weight: 700; fill: var(--texto); paint-order: stroke; stroke: var(--fundo); stroke-width: 4px; text-anchor: middle; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px 12px; color: var(--fraco); font-size: 12px; }
+  .legenda span::before { content: ""; display: inline-block; width: 22px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 2.4px solid var(--porta); }
+  .legenda span.evt::before { border-top: 2px dashed var(--broker); }
+  .legenda span.http::before { border-top: 2px solid var(--info); }
+
+  /* Narração */
+  .narracao { padding: 12px 14px 14px; border-top: 1px solid var(--borda); min-height: 92px; }
+  .narracao .agora { font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .narracao .porque { margin-top: 6px; color: var(--fraco); font-size: 13.5px; }
+  .narracao .porque:not(:empty)::before { content: "💡 "; }
+
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #111; background: var(--cor, #999); white-space: nowrap; }
+  .conceito { display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--destaque); border: 1px solid color-mix(in srgb, var(--destaque) 50%, transparent); white-space: nowrap; }
+
+  /* Estoque e pedidos */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 14px; border-bottom: 1px solid var(--borda); }
+  th { color: var(--fraco); font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  .barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--painel-2); min-width: 120px; }
+  .barra .disp { background: var(--ok); } .barra .res { background: var(--aviso); }
+  .mudou { animation: piscar 1.2s ease; }
+  @keyframes piscar { 0% { background: color-mix(in srgb, var(--destaque) 30%, transparent); } 100% { background: transparent; } }
+  .etapas { display: flex; gap: 4px; flex-wrap: wrap; }
+  .etapa { font-size: 11px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--borda); color: var(--fraco); }
+  .etapa.feita { border-color: var(--ok); color: var(--ok); }
+  .etapa.cancelada { border-color: var(--erro); color: var(--erro); }
+  .vazio { color: var(--fraco); padding: 14px; font-size: 13px; }
+
+  /* Linha do tempo */
+  .fluxos { max-height: calc(100vh - 210px); overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .fluxo { border: 1px solid var(--borda); border-radius: 10px; background: var(--painel-2); }
+  .fluxo > .cab { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--borda); cursor: pointer; flex-wrap: wrap; }
+  .fluxo > .cab code { color: var(--fraco); font-size: 12px; }
+  .fluxo > .cab .titulo { font-weight: 650; }
+  .fluxo > .cab .estado { margin-left: auto; font-size: 12px; color: var(--aviso); }
+  .fluxo.concluido > .cab .estado { color: var(--ok); }
+  .fluxo.com-erro > .cab .estado { color: var(--erro); }
+  .fluxo.recolhido .registros { display: none; }
+  .fluxo .cadeia { padding: 6px 12px; font-size: 12px; color: var(--fraco); border-bottom: 1px solid var(--borda); }
+  .fluxo .cadeia b { color: var(--texto); font-weight: 600; }
+  .registros { padding: 4px 0; }
+  .reg { display: grid; grid-template-columns: 86px auto 1fr; gap: 2px 8px; padding: 3px 12px 3px calc(12px + var(--recuo, 0) * 18px); align-items: baseline; cursor: pointer; border-left: 3px solid transparent; }
+  .reg:hover { background: color-mix(in srgb, var(--info) 8%, transparent); }
+  .reg.selecionado { border-left-color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
+  .reg .hora { color: var(--fraco); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .reg .txt { min-width: 0; overflow-wrap: anywhere; }
+  .reg .txt .meta { color: var(--fraco); font-size: 12px; }
+  .reg.sucesso .txt .principal { color: var(--ok); }
+  .reg.aviso .txt .principal { color: var(--aviso); }
+  .reg.erro .txt .principal { color: var(--erro); font-weight: 600; }
+  .reg.publicacao .txt .principal { color: var(--broker); font-weight: 650; }
+  .reg.porta .txt .principal { color: var(--porta); }
+  .reg.http .txt .principal { font-weight: 650; }
+  .reg .explicacao { grid-column: 2 / -1; color: var(--fraco); font-size: 12.5px; padding: 1px 0 4px; }
+  body.sem-explicacoes .reg .explicacao { display: none; }
+
+  /* Inspetor */
+  aside.inspetor { position: fixed; right: 0; top: 0; bottom: 0; width: min(560px, 100vw); background: var(--painel); border-left: 1px solid var(--borda); transform: translateX(100%); transition: transform .2s; z-index: 10; display: flex; flex-direction: column; }
+  aside.inspetor.aberto { transform: none; box-shadow: -10px 0 30px rgba(0,0,0,.35); }
+  aside.inspetor .cab { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--borda); gap: 8px; }
+  aside.inspetor .cab h3 { margin: 0; font-size: 15px; }
+  aside.inspetor .cab button { margin-left: auto; }
+  aside.inspetor .corpo { overflow: auto; padding: 14px 16px; }
+  aside.inspetor dl { display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; margin: 0 0 14px; font-size: 13px; }
+  aside.inspetor dt { color: var(--fraco); }
+  aside.inspetor dd { margin: 0; overflow-wrap: anywhere; }
+  pre { background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; line-height: 1.5; }
+  .explica-bloco { background: color-mix(in srgb, var(--destaque) 10%, transparent); border: 1px solid color-mix(in srgb, var(--destaque) 35%, transparent); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 13.5px; }
+
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--painel-2); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 16px; font-size: 13px; z-index: 20; max-width: calc(100vw - 32px); }
+  @media (max-width: 640px) {
+    header, .cenarios { padding-left: 16px; padding-right: 16px; }
+    main { padding: 12px 16px 32px; }
+    .contadores { margin-left: 0; }
+    .reg { grid-template-columns: 70px auto 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Marketplace de Produtores Rurais · Painel de Observabilidade
+    <small>Cada etapa de cada requisição, em tempo real: HTTP → porta síncrona → evento → consumidores</small></h1>
+  <span class="conexao" id="conexao"><i></i><span>desconectado</span></span>
+  <div class="contadores">
+    <span><b id="c-fluxos">0</b>fluxos</span>
+    <span><b id="c-eventos">0</b>eventos</span>
+    <span><b id="c-entregas">0</b>entregas</span>
+    <span><b id="c-falhas">0</b>falhas</span>
+  </div>
+  <div class="controles">
+    <select id="velocidade" title="Velocidade da animação">
+      <option value="2">Bem devagar</option>
+      <option value="1.2" selected>Apresentação</option>
+      <option value="0.5">Rápida</option>
+      <option value="0">Instantânea</option>
+    </select>
+    <button id="pausar">⏸ Pausar</button>
+    <button id="limpar">🧹 Limpar</button>
+    <label class="alternar"><input type="checkbox" id="explicacoes" checked> 💡 explicações</label>
+  </div>
+</header>
+
+<section class="cenarios" id="cenarios">
+  <span class="rotulo">Disparar cenário (requisições HTTP reais):</span>
+  <button class="principal" data-cenario="aprovado">✅ Pedido aprovado (2 produtores)</button>
+  <button data-cenario="recusado">💳 Pagamento recusado (&gt; R$ 1.000)</button>
+  <button data-cenario="estoque">📦 Estoque insuficiente (422)</button>
+  <button data-cenario="semToken">🔒 Sem token (401)</button>
+  <button data-cenario="perfil">🚫 Perfil errado (403)</button>
+  <button data-cenario="invalido">🧩 Dados inválidos (400)</button>
+  <button data-cenario="consultar">🔎 Consultar último pedido</button>
+  <button data-cenario="relatorio">📊 Relatório (ADMIN)</button>
+</section>
+
+<main>
+  <div class="coluna">
+    <section class="caixa">
+      <h2>Topologia ao vivo <span class="extra" id="legenda-fila"></span></h2>
+      <svg id="topologia" viewBox="0 0 1000 600" role="img" aria-label="Topologia dos módulos e do broker de eventos"></svg>
+      <div class="legenda">
+        <span class="http">requisição HTTP</span>
+        <span>porta síncrona (Ce)</span>
+        <span class="evt">evento via broker (assíncrono)</span>
+      </div>
+      <div class="narracao">
+        <div class="agora" id="narracao-agora"><span style="color:var(--fraco)">Aguardando atividade… dispare um cenário acima.</span></div>
+        <div class="porque" id="narracao-porque"></div>
+      </div>
+    </section>
+
+    <section class="caixa">
+      <h2>Estoque (módulo Catálogo) <span class="extra" style="color:var(--fraco)">verde = disponível · âmbar = reservado (15 min)</span></h2>
+      <div id="estoque"><div class="vazio">Carregando…</div></div>
+    </section>
+
+    <section class="caixa">
+      <h2>Pedidos (máquina de estados) <span class="extra" style="color:var(--fraco)">reconstruída a partir dos eventos</span></h2>
+      <div id="pedidos"><div class="vazio">Nenhum pedido ainda.</div></div>
+    </section>
+  </div>
+
+  <div class="coluna">
+    <section class="caixa">
+      <h2>Linha do tempo por fluxo (ID de correlação) <span class="extra"><button id="recolher" style="padding:2px 8px;font-size:12px">recolher antigos</button></span></h2>
+      <div class="fluxos" id="fluxos"><div class="vazio">Os fluxos aparecem aqui. Clique em qualquer linha para ver o payload completo.</div></div>
+    </section>
+  </div>
+</main>
+
+<aside class="inspetor" id="inspetor" aria-hidden="true">
+  <div class="cab"><h3 id="insp-titulo">Detalhes</h3><button id="insp-fechar">Fechar ✕</button></div>
+  <div class="corpo" id="insp-corpo"></div>
+</aside>
+
+<script>
+(() => {
+  'use strict';
+  const MODULOS = ['autenticacao', 'produtores', 'catalogo', 'pedidos', 'pagamentos', 'logistica', 'notificacoes', 'relatorios'];
+  const POS = {
+    cliente: { x: 80, y: 300 }, broker: { x: 520, y: 300 },
+    autenticacao: { x: 250, y: 90 }, produtores: { x: 470, y: 90 }, catalogo: { x: 690, y: 90 },
+    pedidos: { x: 895, y: 300 },
+    pagamentos: { x: 250, y: 510 }, logistica: { x: 470, y: 510 }, notificacoes: { x: 690, y: 510 }, relatorios: { x: 895, y: 510 },
+  };
+  const ICONES = { http: '🌐', sistema: '⚙️', autenticacao: '🔐', produtores: '👨‍🌾', catalogo: '📦', pedidos: '🛒', pagamentos: '💳', logistica: '🚚', notificacoes: '✉️', relatorios: '📊', cliente: '🧑‍💻' };
+  const $ = (id) => document.getElementById(id);
+  const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  const corModulo = (m) => css(`--m-${m}`) || '#999';
+  const curto = (id) => (id || '').slice(0, 8);
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+  const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const horaDe = (iso) => { const d = new Date(iso); return d.toLocaleTimeString('pt-BR', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
+  function el(tag, props = {}, ...filhos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') e.className = v; else if (k === 'style') e.setAttribute('style', v);
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined && v !== null) e.setAttribute(k, v);
+    }
+    for (const f of filhos) if (f !== null && f !== undefined && f !== false) e.append(f instanceof Node ? f : document.createTextNode(String(f)));
+    return e;
+  }
+  const chip = (m) => el('span', { class: 'chip', style: `--cor:${corModulo(m)}` }, `${ICONES[m] || ''} ${m}`);
+
+  let config = { modulos: [], topologia: { eventos: [], portas: [] }, contasDemo: [], explicacoes: { etapas: {}, eventos: {} } };
+
+  // ── Topologia (SVG) ─────────────────────────────────────────────────────────
+  const svg = $('topologia');
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (tag, attrs = {}, texto) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (texto !== undefined) e.textContent = texto; return e; };
+  const nos = {};
+  function desenharTopologia() {
+    svg.replaceChildren();
+    const camadaArestas = s('g'); const camadaNos = s('g'); const camadaViajantes = s('g', { id: 'viajantes' });
+    svg.append(camadaArestas, camadaNos, camadaViajantes);
+    for (const m of MODULOS) {
+      const p = POS[m], b = POS.broker;
+      camadaArestas.append(s('line', { x1: p.x, y1: p.y, x2: b.x, y2: b.y, class: 'aresta-evento' }));
+    }
+    for (const porta of config.topologia.portas) {
+      const a = POS[porta.origem], b = POS[porta.destino]; if (!a || !b) continue;
+      camadaArestas.append(s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'aresta-porta' }));
+      camadaArestas.append(s('text', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 8, class: 'rotulo-aresta', 'text-anchor': 'middle' }, `🔌 ${porta.porta}`));
+    }
+    const no = (chave, rotulo, sub, w = 170, h = 58, cor) => {
+      const p = POS[chave];
+      const g = s('g', { class: 'no', style: `--cor:${cor || corModulo(chave)}` });
+      g.append(s('rect', { x: p.x - w / 2, y: p.y - h / 2, width: w, height: h, rx: 12 }));
+      g.append(s('text', { x: p.x, y: p.y - (sub ? 8 : 0) }, rotulo));
+      if (sub) g.append(s('text', { x: p.x, y: p.y + 13, class: 'sub' }, sub));
+      camadaNos.append(g); nos[chave] = g;
+    };
+    no('cliente', '🧑‍💻 Cliente', 'navegador / app', 140, 58, css('--info'));
+    no('broker', '📣 EventBus (broker)', 'publicador não conhece consumidores', 290, 62, css('--broker'));
+    for (const m of MODULOS) {
+      const man = config.modulos.find((x) => x.nome === m);
+      const sub = man ? `pub ${man.publica.length} · escuta ${man.escuta.length}${man.dependeDe.length ? ' · porta' : ''}` : '';
+      no(m, `${ICONES[m]} ${m}`, sub);
+    }
+  }
+  function pulsar(chave) {
+    const g = nos[chave]; if (!g) return;
+    g.classList.remove('ativo'); void g.getBoundingClientRect(); g.classList.add('ativo');
+    clearTimeout(g._t); g._t = setTimeout(() => g.classList.remove('ativo'), 900);
+  }
+  function viajar(de, para, cor, rotulo, duracao) {
+    const a = POS[de], b = POS[para];
+    if (!a || !b || duracao <= 0) return Promise.resolve();
+    const g = s('g', { class: 'viajante' });
+    const c = s('circle', { r: 9, fill: cor });
+    const t = s('text', { y: -14 }, rotulo);
+    g.append(c, t); $('viajantes').append(g);
+    return new Promise((resolver) => {
+      const inicio = performance.now();
+      const passo = (agora) => {
+        const k = Math.min(1, (agora - inicio) / duracao);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e}, ${a.y + (b.y - a.y) * e})`);
+        if (k < 1) requestAnimationFrame(passo); else { pulsar(para); setTimeout(() => g.remove(), 120); resolver(); }
+      };
+      requestAnimationFrame(passo);
+    });
+  }
+
+  // ── Narração ────────────────────────────────────────────────────────────────
+  function narrar(r) {
+    const agora = $('narracao-agora');
+    agora.replaceChildren(...[chip(r.modulo), el('span', {}, textoPrincipal(r)), r.conceito ? el('span', { class: 'conceito' }, r.conceito) : null].filter(Boolean));
+    $('narracao-porque').textContent = r.explicacao || '';
+  }
+  function textoPrincipal(r) {
+    switch (r.tipo) {
+      case 'http-entrada': return `▶ ${r.titulo}` + (r.destino ? `  →  camada HTTP de ${r.destino}` : '');
+      case 'http-saida': return `◀ ${r.titulo}`;
+      case 'porta-chamada': return `🔌 ${r.modulo} ──► ${r.destino}: ${r.titulo}`;
+      case 'porta-retorno': return `◄── ${r.titulo}`;
+      case 'evento-publicado': return `📣 publicou ${r.evento?.nome} #${curto(r.evento?.id)} → ${(r.consumidores || []).join(', ') || 'ninguém'}`;
+      case 'evento-recebido': return `📥 recebeu ${r.evento?.nome} #${curto(r.evento?.id)}`;
+      case 'evento-concluido': return `✔ concluiu ${r.evento?.nome}${r.duracaoMs !== undefined ? ` em ${fmtMs(r.duracaoMs)}` : ''}`;
+      case 'evento-falhou': return `✖ ${r.titulo}`;
+      case 'contrato-rejeitado': return `⛔ ${r.titulo}`;
+      case 'fluxo-iniciado': return `▶ ${r.titulo}`;
+      case 'fluxo-concluido': return `🏁 ${r.titulo}${r.duracaoMs !== undefined ? ` em ${fmtMs(r.duracaoMs)}` : ''}`;
+      default: return `• ${r.titulo}`;
+    }
+  }
+  const fmtMs = (ms) => ms < 10 ? `${ms.toFixed(2).replace('.', ',')} ms` : `${Math.round(ms)} ms`;
+
+  // ── Linha do tempo ──────────────────────────────────────────────────────────
+  const fluxos = new Map();
+  const contadores = { fluxos: 0, eventos: 0, entregas: 0, falhas: 0 };
+  const registrosPorSeq = new Map();
+  let selecionado = null;
+  function atualizarContadores() { for (const [k, v] of Object.entries(contadores)) $(`c-${k}`).textContent = v; }
+  function cartaoFluxo(r) {
+    const id = r.correlacaoId || 'sem-fluxo';
+    let f = fluxos.get(id);
+    if (f) return f;
+    const vazio = $('fluxos').querySelector('.vazio'); if (vazio) vazio.remove();
+    const titulo = el('span', { class: 'titulo' }, r.tipo === 'http-entrada' || r.tipo === 'fluxo-iniciado' ? r.titulo : '(fluxo)');
+    const estado = el('span', { class: 'estado' }, 'em andamento…');
+    const cab = el('div', { class: 'cab', onclick: () => card.classList.toggle('recolhido') }, el('code', {}, id), titulo, estado);
+    const lista = el('div', { class: 'registros' });
+    const card = el('div', { class: 'fluxo' }, cab, lista);
+    $('fluxos').prepend(card);
+    f = { card, lista, titulo, estado, cab };
+    fluxos.set(id, f); contadores.fluxos++;
+    return f;
+  }
+  const CLASSE_TIPO = { 'evento-publicado': 'publicacao', 'porta-chamada': 'porta', 'porta-retorno': 'porta', 'http-entrada': 'http', 'http-saida': 'http', 'fluxo-iniciado': 'http' };
+  function adicionarNaLinhaDoTempo(r) {
+    registrosPorSeq.set(r.seq, r);
+    const f = cartaoFluxo(r);
+    if ((r.tipo === 'http-entrada' || r.tipo === 'fluxo-iniciado') && f.titulo.textContent === '(fluxo)') f.titulo.textContent = r.titulo;
+    if (r.tipo === 'evento-publicado') contadores.eventos++;
+    if (r.tipo === 'evento-concluido') contadores.entregas++;
+    if (r.tipo === 'evento-falhou') { contadores.entregas++; contadores.falhas++; }
+    if (r.nivel === 'erro') f.card.classList.add('com-erro');
+    if (r.tipo === 'fluxo-concluido') {
+      f.card.classList.add('concluido');
+      f.estado.textContent = `🏁 concluído em ${fmtMs(r.duracaoMs || 0)}`;
+      const d = r.detalhes || {};
+      f.cab.after(el('div', { class: 'cadeia' }, 'cadeia de eventos: ', el('b', {}, d.cadeia || 'nenhum evento'), ` · ${d.entregasAConsumidores || 0} entregas · ${d.falhas || 0} falhas`));
+      atualizarContadores();
+      return;
+    }
+    const txt = el('div', { class: 'txt' },
+      el('span', { class: 'principal' }, textoPrincipal(r)), ' ',
+      r.conceito ? el('span', { class: 'conceito' }, r.conceito) : null, ' ',
+      r.duracaoMs !== undefined && r.tipo !== 'evento-concluido' ? el('span', { class: 'meta' }, fmtMs(r.duracaoMs)) : null,
+    );
+    const linha = el('div', {
+      class: `reg ${r.nivel} ${CLASSE_TIPO[r.tipo] || ''}`,
+      style: `--recuo:${r.profundidade || 0}`,
+      onclick: () => inspecionar(r, linha),
+    }, el('span', { class: 'hora' }, horaDe(r.instante)), chip(r.modulo), txt);
+    if (r.explicacao) linha.append(el('div', { class: 'explicacao' }, `💡 ${r.explicacao}`));
+    f.lista.append(linha);
+    atualizarContadores();
+  }
+  function inspecionar(r, linha) {
+    if (selecionado) selecionado.classList.remove('selecionado');
+    selecionado = linha; linha.classList.add('selecionado');
+    $('insp-titulo').textContent = `${r.tipo} · ${r.modulo}${r.destino ? ' → ' + r.destino : ''}`;
+    const dl = el('dl', {});
+    const par = (k, v) => { if (v !== undefined && v !== null && v !== '') dl.append(el('dt', {}, k), el('dd', {}, v)); };
+    par('Etapa', textoPrincipal(r)); par('Instante', horaDe(r.instante)); par('Correlação', r.correlacaoId);
+    par('Profundidade', `${r.profundidade} (0 = requisição; cada evento em cascata soma 1)`);
+    if (r.evento) { par('Evento', `${r.evento.nome} v${r.evento.versao ?? 1}`); par('ID do evento', r.evento.id); par('Causado por', r.evento.causadoPor); }
+    if (r.consumidores) par('Consumidores', r.consumidores.join(', ') || '—');
+    if (r.duracaoMs !== undefined) par('Duração', fmtMs(r.duracaoMs));
+    if (r.status) par('Status HTTP', r.status);
+    if (r.conceito) par('Conceito', r.conceito);
+    const corpo = $('insp-corpo'); corpo.replaceChildren();
+    if (r.explicacao) corpo.append(el('div', { class: 'explica-bloco' }, `💡 ${r.explicacao}`));
+    corpo.append(dl);
+    if (r.detalhes !== undefined) corpo.append(el('h4', { style: 'margin:0 0 6px' }, r.tipo === 'evento-publicado' ? 'Envelope do evento (id, nome, versao, ocorridoEm, payload, correlação)' : 'Dados'), el('pre', {}, JSON.stringify(r.detalhes, null, 2)));
+    $('inspetor').classList.add('aberto'); $('inspetor').setAttribute('aria-hidden', 'false');
+  }
+  $('insp-fechar').onclick = () => { $('inspetor').classList.remove('aberto'); $('inspetor').setAttribute('aria-hidden', 'true'); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('insp-fechar').click(); });
+  $('recolher').onclick = () => { [...$('fluxos').querySelectorAll('.fluxo')].slice(1).forEach((c) => c.classList.add('recolhido')); };
+
+  // ── Estoque e pedidos ───────────────────────────────────────────────────────
+  const ultimoEstoque = new Map();
+  let atualizandoEstoque = null;
+  async function atualizarEstoque() {
+    if (atualizandoEstoque) return atualizandoEstoque;
+    atualizandoEstoque = (async () => {
+      try {
+        const { produtos } = await (await fetch('/painel/api/estado')).json();
+        if (!produtos.length) { $('estoque').replaceChildren(el('div', { class: 'vazio' }, 'Nenhum produto cadastrado.')); return; }
+        const tbody = el('tbody');
+        for (const p of produtos) {
+          const reservado = Math.round((p.estoque - p.estoqueDisponivel) * 1000) / 1000;
+          const chave = `${p.estoque}|${p.estoqueDisponivel}`;
+          const mudou = ultimoEstoque.has(p.produtoId) && ultimoEstoque.get(p.produtoId) !== chave;
+          ultimoEstoque.set(p.produtoId, chave);
+          const pct = (v) => p.estoque > 0 ? `${(v / p.estoque) * 100}%` : '0%';
+          tbody.append(el('tr', { class: mudou ? 'mudou' : '' },
+            el('td', {}, p.nome, el('div', { style: 'color:var(--fraco);font-size:12px' }, `${reais(p.preco)}/${p.unidade}`)),
+            el('td', { class: 'num' }, p.estoque), el('td', { class: 'num' }, reservado), el('td', { class: 'num' }, el('b', {}, p.estoqueDisponivel)),
+            el('td', {}, el('div', { class: 'barra' }, el('div', { class: 'disp', style: `width:${pct(p.estoqueDisponivel)}` }), el('div', { class: 'res', style: `width:${pct(reservado)}` }))),
+          ));
+        }
+        $('estoque').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Produto'), el('th', { class: 'num' }, 'Físico'), el('th', { class: 'num' }, 'Reservado'), el('th', { class: 'num' }, 'Disponível'), el('th', {}, ''))), tbody));
+      } catch { /* servidor reiniciando */ } finally { atualizandoEstoque = null; }
+    })();
+    return atualizandoEstoque;
+  }
+
+  const pedidos = new Map();
+  const ETAPAS = ['AGUARDANDO_PAGAMENTO', 'PAGO', 'EM_ENTREGA'];
+  function acompanharPedido(r) {
+    if (r.tipo !== 'evento-publicado' || !r.detalhes?.payload) return;
+    const p = r.detalhes.payload; const id = p.pedidoId; if (!id) return;
+    const ped = pedidos.get(id) || { id, total: p.valorTotal, status: 'AGUARDANDO_PAGAMENTO', motivo: '' };
+    if (r.evento.nome === 'PedidoCriado') { ped.total = p.valorTotal; ped.itens = p.itens?.length; }
+    if (r.evento.nome === 'PedidoPago') ped.status = 'PAGO';
+    if (r.evento.nome === 'PedidoCancelado') { ped.status = 'CANCELADO'; ped.motivo = p.motivo; }
+    if (r.evento.nome === 'EntregaAgendada') { ped.status = 'EM_ENTREGA'; ped.frete = p.valorFrete; }
+    pedidos.set(id, ped); ultimoPedidoId = ultimoPedidoId || id;
+    if (r.evento.nome === 'PedidoCriado') ultimoPedidoId = id;
+    desenharPedidos();
+  }
+  function desenharPedidos() {
+    if (!pedidos.size) return;
+    const tbody = el('tbody');
+    for (const ped of [...pedidos.values()].reverse()) {
+      const etapas = el('div', { class: 'etapas' });
+      if (ped.status === 'CANCELADO') etapas.append(el('span', { class: 'etapa feita' }, 'AGUARDANDO_PAGAMENTO'), el('span', { class: 'etapa cancelada' }, 'CANCELADO'));
+      else { const idx = ETAPAS.indexOf(ped.status); ETAPAS.forEach((e, i) => etapas.append(el('span', { class: `etapa ${i <= idx ? 'feita' : ''}` }, e))); }
+      tbody.append(el('tr', {}, el('td', {}, el('code', {}, `#${curto(ped.id)}`)), el('td', { class: 'num' }, ped.total ? reais(ped.total) : '—'), el('td', {}, etapas, ped.motivo ? el('div', { style: 'color:var(--erro);font-size:12px;margin-top:3px' }, ped.motivo) : null, ped.frete !== undefined ? el('div', { style: 'color:var(--fraco);font-size:12px;margin-top:3px' }, `frete ${reais(ped.frete)}`) : null)));
+    }
+    $('pedidos').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Pedido'), el('th', { class: 'num' }, 'Total'), el('th', {}, 'Status (TRANSICOES_PERMITIDAS)'))), tbody));
+  }
+
+  // ── Reprodução animada (fila) ───────────────────────────────────────────────
+  const fila = [];
+  let pausado = false, processando = false;
+  const fator = () => Number($('velocidade').value);
+  function atualizarFila() { $('legenda-fila').textContent = fila.length ? `${fila.length} etapa(s) na fila${pausado ? ' (pausado)' : ''}` : (pausado ? 'pausado' : ''); }
+  async function processarFila() {
+    if (processando) return; processando = true;
+    while (fila.length && !pausado) {
+      const r = fila.shift(); atualizarFila();
+      await reproduzir(r);
+    }
+    processando = false; atualizarFila();
+  }
+  async function reproduzir(r) {
+    const f = fator(); const viagem = 700 * f; const pausa = 260 * f;
+    adicionarNaLinhaDoTempo(r);
+    acompanharPedido(r);
+    narrar(r);
+    const corDe = (m) => corModulo(m);
+    switch (r.tipo) {
+      case 'http-entrada': pulsar('cliente'); await viajar('cliente', r.destino || 'broker', css('--info'), r.titulo.split('?')[0], viagem); break;
+      case 'http-saida': await viajar(r.destino || 'broker', 'cliente', r.status >= 400 ? css('--erro') : css('--ok'), String(r.status), viagem); break;
+      case 'porta-chamada': await viajar(r.modulo, r.destino, css('--porta'), r.titulo.split('(')[0].split('.').pop() + '()', viagem); break;
+      case 'porta-retorno': await viajar(r.modulo, r.destino, r.nivel === 'erro' ? css('--erro') : css('--ok'), 'retorno', viagem * 0.7); break;
+      case 'evento-publicado': pulsar(r.modulo); await viajar(r.modulo, 'broker', css('--broker'), r.evento.nome, viagem); await esperar(pausa); break;
+      case 'evento-recebido': await viajar('broker', r.modulo, corDe(r.modulo), r.evento.nome, viagem); break;
+      case 'fluxo-concluido': pulsar('cliente'); atualizarEstoque(); await esperar(pausa); break;
+      case 'evento-falhou': case 'contrato-rejeitado': pulsar(r.modulo); await esperar(pausa * 2); break;
+      default: pulsar(r.modulo); if (r.modulo === 'catalogo') atualizarEstoque(); await esperar(r.tipo === 'atividade' ? pausa * 1.6 : pausa);
+    }
+  }
+  $('pausar').onclick = () => { pausado = !pausado; $('pausar').textContent = pausado ? '▶ Continuar' : '⏸ Pausar'; atualizarFila(); if (!pausado) processarFila(); };
+  $('limpar').onclick = async () => {
+    await fetch('/painel/api/limpar', { method: 'POST' });
+    fila.length = 0; fluxos.clear(); pedidos.clear(); registrosPorSeq.clear();
+    Object.keys(contadores).forEach((k) => (contadores[k] = 0)); atualizarContadores();
+    $('fluxos').replaceChildren(el('div', { class: 'vazio' }, 'Limpo. Dispare um cenário.'));
+    $('pedidos').replaceChildren(el('div', { class: 'vazio' }, 'Nenhum pedido ainda.'));
+  };
+  $('explicacoes').onchange = (e) => document.body.classList.toggle('sem-explicacoes', !e.target.checked);
+
+  // ── Conexão (histórico + SSE) ───────────────────────────────────────────────
+  let maiorSeq = 0;
+  function conectar() {
+    const fonte = new EventSource('/painel/api/stream');
+    fonte.onopen = () => { $('conexao').classList.add('on'); $('conexao').lastChild.textContent = 'ao vivo'; };
+    fonte.onerror = () => { $('conexao').classList.remove('on'); $('conexao').lastChild.textContent = 'reconectando…'; };
+    fonte.onmessage = (m) => {
+      const r = JSON.parse(m.data);
+      if (r.seq <= maiorSeq) { if (r.seq < maiorSeq - 5) maiorSeq = 0; else return; } // servidor reiniciou → seq recomeça
+      maiorSeq = r.seq; fila.push(r); atualizarFila(); processarFila();
+    };
+  }
+  async function iniciar() {
+    config = await (await fetch('/painel/api/config')).json();
+    desenharTopologia();
+    const historico = await (await fetch('/painel/api/historico')).json();
+    for (const r of historico) { adicionarNaLinhaDoTempo(r); acompanharPedido(r); maiorSeq = Math.max(maiorSeq, r.seq); }
+    [...$('fluxos').querySelectorAll('.fluxo')].forEach((c) => c.classList.add('recolhido'));
+    await atualizarEstoque();
+    conectar();
+  }
+
+  // ── Cenários (requisições HTTP reais contra a API) ──────────────────────────
+  const tokens = {}; let produtos = null; let ultimoPedidoId = null;
+  async function api(metodo, rota, corpo, token) {
+    const resp = await fetch(rota, { method: metodo, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
+    let json = null; try { json = await resp.json(); } catch { /* sem corpo */ }
+    return { status: resp.status, json };
+  }
+  async function entrar(perfil, indice = 0) {
+    const conta = config.contasDemo.filter((c) => c.perfil === perfil)[indice];
+    if (!conta) throw new Error(`Sem conta de demonstração com perfil ${perfil} (rode com SEMEAR_DADOS ligado).`);
+    if (tokens[conta.email]) return tokens[conta.email];
+    const { status, json } = await api('POST', '/auth/login', { email: conta.email, senha: conta.senha });
+    if (status !== 200) throw new Error(`Login falhou (${status})`);
+    return (tokens[conta.email] = json.token);
+  }
+  async function vitrine() {
+    if (produtos) return produtos;
+    const { json } = await api('GET', '/produtos');
+    const porNome = (n) => json.find((p) => p.nome.startsWith(n))?.produtoId;
+    return (produtos = { queijo: porNome('Queijo'), ovos: porNome('Ovos'), cafe: porNome('Café') });
+  }
+  const CENARIOS = {
+    async aprovado() { const t = await entrar('COMPRADOR'); const p = await vitrine(); return api('POST', '/pedidos', { metodoPagamento: 'PIX', itens: [{ produtoId: p.queijo, quantidade: 2 }, { produtoId: p.ovos, quantidade: 3 }, { produtoId: p.cafe, quantidade: 1 }] }, t); },
+    async recusado() { const t = await entrar('COMPRADOR'); const p = await vitrine(); return api('POST', '/pedidos', { metodoPagamento: 'CARTAO', itens: [{ produtoId: p.cafe, quantidade: 16 }] }, t); },
+    async estoque() { const t = await entrar('COMPRADOR'); const p = await vitrine(); return api('POST', '/pedidos', { metodoPagamento: 'PIX', itens: [{ produtoId: p.queijo, quantidade: 1 }, { produtoId: p.ovos, quantidade: 999 }] }, t); },
+    async semToken() { const p = await vitrine(); return api('POST', '/pedidos', { metodoPagamento: 'PIX', itens: [{ produtoId: p.queijo, quantidade: 1 }] }); },
+    async perfil() { const t = await entrar('PRODUTOR'); const p = await vitrine(); return api('POST', '/pedidos', { metodoPagamento: 'PIX', itens: [{ produtoId: p.queijo, quantidade: 1 }] }, t); },
+    async invalido() { const t = await entrar('COMPRADOR'); return api('POST', '/pedidos', { metodoPagamento: 'BITCOIN', itens: [] }, t); },
+    async consultar() { if (!ultimoPedidoId) throw new Error('Crie um pedido primeiro.'); const t = await entrar('COMPRADOR'); return api('GET', `/pedidos/${ultimoPedidoId}`, null, t); },
+    async relatorio() { const t = await entrar('ADMIN'); return api('GET', '/relatorios/vendas-por-produtor', null, t); },
+  };
+  function avisar(texto) { const t = el('div', { class: 'toast' }, texto); document.body.append(t); setTimeout(() => t.remove(), 4000); }
+  $('cenarios').addEventListener('click', async (e) => {
+    const botao = e.target.closest('button[data-cenario]'); if (!botao) return;
+    botao.disabled = true;
+    try { const { status } = await CENARIOS[botao.dataset.cenario](); avisar(`${botao.textContent.trim()} → HTTP ${status}`); }
+    catch (erro) { avisar(`⚠ ${erro.message}`); }
+    finally { botao.disabled = false; }
+  });
+
+  iniciar().catch((erro) => avisar(`Falha ao carregar o painel: ${erro.message}`));
+})();
+</script>
+</body>
+</html>

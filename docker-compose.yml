@@ -1,0 +1,30 @@
+# OPCIONAL. O projeto roda sem Docker (EventBus e repositórios em memória).
+# Este arquivo representa a FASE 2 da evolução (docs/ARQUITETURA.md, seção 10):
+#   - RabbitMQ como broker real de eventos (EVENT_BUS=rabbitmq)
+#   - PostgreSQL com UM SCHEMA POR MÓDULO (ver docker/postgres/init.sql)
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: marketplace-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: marketplace
+      RABBITMQ_DEFAULT_PASS: marketplace
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # painel de administração
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: marketplace-postgres
+    environment:
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: marketplace
+      POSTGRES_DB: marketplace
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
