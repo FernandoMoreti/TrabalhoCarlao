@@ -2,9 +2,11 @@
 
 **Protótipo arquitetural** de um marketplace que conecta pequenos produtores rurais diretamente a compradores (consumidores finais, restaurantes e mercados locais), com foco em **escalabilidade**.
 
-Trabalho acadêmico de Arquitetura de Software baseado em *Fundamentos da Arquitetura de Software* (Mark Richards e Neal Ford). O objetivo é **evidenciar no código** os conceitos de **coesão**, **acoplamento** e **conascência**.
+Trabalho acadêmico de Arquitetura de Software (**Uni-FACEF** · Departamento de Computação · 6º semestre · Prof. Carlos Alberto Lucas) baseado em *Fundamentos da Arquitetura de Software* (Mark Richards e Neal Ford). O objetivo é **evidenciar no código** os conceitos de **coesão**, **acoplamento** e **conascência**.
 
-> Documento acadêmico completo: [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
+**Equipe (trio):** Fernando Moreti Bolela e Silva (RA 25644) · Kaique Campos de Oliveira (RA 25452) · Vinícius Panonko Ribeiro (RA 25796)
+
+> Documento arquitetural completo: [docs/DOCUMENTO_ARQUITETURAL.pdf](docs/DOCUMENTO_ARQUITETURAL.pdf) · versão Markdown: [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
 
 ---
 
@@ -188,8 +190,9 @@ marketplace-produtores-rurais/
 │   └── arquitetura/verificador.ts    ← regras R1–R5 e métricas Ca/Ce/I
 ├── tests/                        ← Vitest (+ fixture de arquitetura violada)
 ├── docs/
-│   ├── ARQUITETURA.md            ← documento acadêmico
-│   └── diagramas/*.png           ← diagramas C4 originais
+│   ├── DOCUMENTO_ARQUITETURAL.pdf ← documento acadêmico final (PDF)
+│   ├── ARQUITETURA.md             ← documento acadêmico (Markdown)
+│   └── diagramas/*.png            ← diagramas C4 e de fluxo
 ├── docker/postgres/init.sql      ← um schema por módulo
 └── docker-compose.yml            ← RabbitMQ + PostgreSQL (opcional)
 ```
@@ -243,6 +246,7 @@ flowchart TB
     end
     gateway["Gateway de Pagamento"]
     msg["Provedores de Mensagens"]
+    mapas["Serviço de Mapas/Frete"]
 
     usuarios -- HTTPS --> web
     web -- "JSON/HTTPS" --> lb
@@ -254,6 +258,7 @@ flowchart TB
     workers -- SQL --> db
     workers -- REST --> gateway
     workers -- API --> msg
+    workers -- API --> mapas
 ```
 
 ### Nível 3: Componentes (módulos) e mapa de dependências
@@ -272,7 +277,7 @@ flowchart LR
     rel[Relatórios]
 
     http -- validarToken --> aut
-    http --> prod & cat & ped & rel
+    http --> prod & cat & ped & pag & log & notif & rel
     ped == "consultarProduto · reservarItens<br/>(porta CatalogoApi)" ==> cat
     cat == "buscarPorUsuario<br/>(porta ProdutoresApi)" ==> prod
 
